@@ -200,7 +200,12 @@ async function scrapePage(page: Page): Promise<ScrapedMeme[]> {
         parent.querySelectorAll("a[href^='/tag/']").forEach((tagLink) => {
           const tagMatch = tagLink.getAttribute("href")?.match(/\/tag\/(.+)/);
           if (tagMatch) {
-            tags.push(decodeURIComponent(tagMatch[1]));
+            try {
+              tags.push(decodeURIComponent(tagMatch[1]));
+            } catch {
+              // 디코딩 실패 시 원본 문자열 사용
+              tags.push(tagMatch[1]);
+            }
           }
         });
       }
