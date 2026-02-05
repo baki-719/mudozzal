@@ -39,7 +39,7 @@ export function useFavorites(): UseFavoritesResult {
     revalidate: revalidateFavorites,
   } = useCachedPromise(async () => {
     const ids = await getFavoriteIds();
-    if (ids.length === 0) return { memes: [], ids: new Set<string>() };
+    if (ids.length === 0) return { memes: [] as MemeImage[], ids: [] as string[] };
 
     const provider = await getProvider();
     const memes = await provider.getMemes(ids);
@@ -52,7 +52,7 @@ export function useFavorites(): UseFavoritesResult {
 
     return {
       memes: orderedMemes,
-      ids: new Set(ids),
+      ids: ids,
     };
   });
 
@@ -105,7 +105,7 @@ export function useFavorites(): UseFavoritesResult {
   // 즐겨찾기 여부 확인
   const isFavorite = useCallback(
     (memeId: string) => {
-      return favoritesData?.ids.has(memeId) ?? false;
+      return favoritesData?.ids.includes(memeId) ?? false;
     },
     [favoritesData]
   );
