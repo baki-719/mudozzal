@@ -7,6 +7,7 @@ interface MemeGridItemProps {
   isFavorite: boolean;
   onFavoriteToggle: () => void;
   onMemeUsed: () => void;
+  onMemeDeleted?: () => void;
 }
 
 export function MemeGridItem({
@@ -14,6 +15,7 @@ export function MemeGridItem({
   isFavorite,
   onFavoriteToggle,
   onMemeUsed,
+  onMemeDeleted,
 }: MemeGridItemProps) {
   // 서브타이틀 구성
   const subtitleParts: string[] = [];
@@ -60,6 +62,7 @@ export function MemeGridItem({
           isFavorite={isFavorite}
           onFavoriteToggle={onFavoriteToggle}
           onMemeUsed={onMemeUsed}
+          onMemeDeleted={onMemeDeleted}
         />
       }
     />

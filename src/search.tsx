@@ -39,6 +39,7 @@ export default function MemeSearch() {
     error,
     castOptions,
     tagOptions,
+    revalidate,
   } = useSearchMemes({
     term: searchTerm,
     filters,
@@ -148,6 +149,7 @@ export default function MemeSearch() {
         memes={displayResults}
         onFavoriteToggle={handleFavoriteToggle}
         onMemeUsed={handleMemeUsed}
+        onMemeDeleted={revalidate}
         isFavorite={isFavorite}
         searchTerm={searchTerm}
         viewMode={viewMode}

@@ -113,6 +113,61 @@ export class LocalProvider implements IMemeProvider {
     return Array.from(tagSet).sort();
   }
 
+  async deleteMeme(id: string): Promise<boolean> {
+    const meta = this.metadata.get(id);
+    if (!meta) {
+      console.warn(`Meme not found: ${id}`);
+      return false;
+    }
+
+    try {
+      // 1. 이미지 파일 삭제
+      const filePath = path.join(this.localPath, meta.filename);
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+
+      // 2. 메모리 상태 업데이트
+      this.metadata.delete(id);
+      this.allMemes = this.allMemes.filter((m) => m.id !== id);
+
+      // 3. metadata.json 저장
+      await this.saveMetadata();
+
+      return true;
+    } catch (error) {
+      console.error(`Failed to delete meme ${id}:`, error);
+      return false;
+    }
+  }
+
+  private async saveMetadata(): Promise<void> {
+    const metadataPath = path.join(this.localPath, "metadata.json");
+
+    // 인기 태그 재계산
+    const tagCount = new Map<string, number>();
+    this.allMemes.forEach((m) => {
+      m.tags?.forEach((t) => {
+        tagCount.set(t, (tagCount.get(t) || 0) + 1);
+      });
+    });
+    const popularTags = Array.from(tagCount.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 20)
+      .map(([tag]) => tag);
+
+    const data: MetadataFile = {
+      version: "1.0.0",
+      lastUpdated: new Date().toISOString(),
+      totalCount: this.allMemes.length,
+      regularCast: this.castMembers,
+      popularTags,
+      memes: Array.from(this.metadata.values()),
+    };
+
+    fs.writeFileSync(metadataPath, JSON.stringify(data, null, 2), "utf-8");
+  }
+
   private transformToMemeImage(meta: MemeMetadata): MemeImage | null {
     const imagePath = path.join(this.localPath, meta.filename);
 

@@ -52,6 +52,13 @@ export interface IMemeProvider {
    * Provider가 준비되었는지 확인
    */
   isReady(): boolean;
+
+  /**
+   * 밈 삭제 (이미지 파일 + 메타데이터)
+   * @param id 삭제할 밈 ID
+   * @returns 삭제 성공 여부
+   */
+  deleteMeme(id: string): Promise<boolean>;
 }
 
 /**

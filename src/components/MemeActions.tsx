@@ -1,7 +1,9 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Clipboard,
+  confirmAlert,
   Icon,
   showHUD,
   showToast,
@@ -10,12 +12,14 @@ import {
 } from "@raycast/api";
 import * as fs from "fs";
 import type { MemeImage } from "../types";
+import { getProvider } from "../providers";
 
 interface MemeActionsProps {
   meme: MemeImage;
   isFavorite: boolean;
   onFavoriteToggle: () => void;
   onMemeUsed: () => void;
+  onMemeDeleted?: () => void;
 }
 
 export function MemeActions({
@@ -23,6 +27,7 @@ export function MemeActions({
   isFavorite,
   onFavoriteToggle,
   onMemeUsed,
+  onMemeDeleted,
 }: MemeActionsProps) {
   /**
    * 이미지를 클립보드에 복사
@@ -87,6 +92,40 @@ export function MemeActions({
     }
   };
 
+  /**
+   * 이미지 삭제
+   */
+  const handleDelete = async () => {
+    const confirmed = await confirmAlert({
+      title: "이미지 삭제",
+      message: `"${meme.title}"을(를) 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`,
+      primaryAction: {
+        title: "삭제",
+        style: Alert.ActionStyle.Destructive,
+      },
+    });
+
+    if (confirmed) {
+      try {
+        const provider = await getProvider();
+        const success = await provider.deleteMeme(meme.id);
+
+        if (success) {
+          await showHUD("🗑️ 이미지가 삭제되었습니다");
+          onMemeDeleted?.();
+        } else {
+          throw new Error("삭제에 실패했습니다");
+        }
+      } catch (error) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "삭제 실패",
+          message: String(error),
+        });
+      }
+    }
+  };
+
   return (
     <ActionPanel>
       <ActionPanel.Section title="복사">
@@ -119,6 +158,13 @@ export function MemeActions({
           icon={isFavorite ? Icon.StarDisabled : Icon.Star}
           shortcut={{ modifiers: ["cmd"], key: "s" }}
           onAction={onFavoriteToggle}
+        />
+        <Action
+          title="이미지 삭제"
+          icon={Icon.Trash}
+          style={Action.Style.Destructive}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "backspace" }}
+          onAction={handleDelete}
         />
       </ActionPanel.Section>
 

@@ -6,6 +6,7 @@ interface MemeGridProps {
   memes: MemeImage[];
   onFavoriteToggle: (meme: MemeImage) => void;
   onMemeUsed: (meme: MemeImage) => void;
+  onMemeDeleted?: () => void;
   isFavorite: (id: string) => boolean;
   searchTerm: string;
   viewMode: ViewMode;
@@ -15,6 +16,7 @@ export function MemeGrid({
   memes,
   onFavoriteToggle,
   onMemeUsed,
+  onMemeDeleted,
   isFavorite,
   searchTerm,
   viewMode,
@@ -32,6 +34,7 @@ export function MemeGrid({
           isFavorite={isFavorite(meme.id)}
           onFavoriteToggle={() => onFavoriteToggle(meme)}
           onMemeUsed={() => onMemeUsed(meme)}
+          onMemeDeleted={onMemeDeleted}
         />
       ))}
     </>

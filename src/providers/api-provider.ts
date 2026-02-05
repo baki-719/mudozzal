@@ -92,6 +92,21 @@ export class ApiProvider implements IMemeProvider {
     return data.tags;
   }
 
+  async deleteMeme(id: string): Promise<boolean> {
+    try {
+      const response = await fetch(`${this.apiEndpoint}/memes/${id}`, {
+        method: "DELETE",
+        headers: this.apiKey
+          ? { Authorization: `Bearer ${this.apiKey}` }
+          : {},
+      });
+      return response.ok;
+    } catch (error) {
+      console.error(`Failed to delete meme ${id}:`, error);
+      return false;
+    }
+  }
+
   private async fetchWithAuth(path: string): Promise<Response> {
     const headers: HeadersInit = {
       "Content-Type": "application/json",
