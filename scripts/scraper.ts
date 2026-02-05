@@ -121,17 +121,29 @@ function sanitizeFilename(name: string, ext: string): string {
   return `${sanitized}.${ext}`;
 }
 
+/** 다운로드 실패 카운터 */
+let failedDownloads = 0;
+let failedUrls: string[] = [];
+
 /**
  * 이미지 다운로드
  */
 async function downloadImage(
   url: string,
-  filepath: string
+  filepath: string,
+  quiet: boolean = false
 ): Promise<boolean> {
   try {
     const response = await fetch(url);
     if (!response.ok) {
-      console.error(`❌ 다운로드 실패: ${url} (${response.status})`);
+      failedDownloads++;
+      failedUrls.push(url);
+      if (!quiet) {
+        // 404는 조용히 스킵, 다른 에러만 표시
+        if (response.status !== 404) {
+          console.error(`❌ 다운로드 실패: ${url} (${response.status})`);
+        }
+      }
       return false;
     }
 
@@ -139,7 +151,11 @@ async function downloadImage(
     fs.writeFileSync(filepath, Buffer.from(buffer));
     return true;
   } catch (error) {
-    console.error(`❌ 다운로드 에러: ${url}`, error);
+    failedDownloads++;
+    failedUrls.push(url);
+    if (!quiet) {
+      console.error(`❌ 다운로드 에러: ${url}`, error);
+    }
     return false;
   }
 }
@@ -170,8 +186,9 @@ async function scrapePage(page: Page): Promise<ScrapedMeme[]> {
         imageUrl = `https://www.jjalbang.today${imageUrl}`;
       }
 
-      // 원본 이미지 URL로 변환 (thumb -> 원본)
-      const originalUrl = imageUrl.replace("/jjalboxthumb/", "/jjalbox/");
+      // 썸네일 URL을 그대로 사용 (원본 URL 변환 시 404 에러 발생)
+      // 원본 파일명이 썸네일과 완전히 다르기 때문에 썸네일을 직접 다운로드
+      const downloadUrl = imageUrl;
 
       // 제목
       const title = img.alt || img.title || `짤_${sourceId}`;
@@ -191,7 +208,7 @@ async function scrapePage(page: Page): Promise<ScrapedMeme[]> {
       memes.push({
         sourceId,
         title,
-        imageUrl: originalUrl,
+        imageUrl: downloadUrl,
         thumbnailUrl: imageUrl,
         tags,
         sourceUrl: link.href,
@@ -330,8 +347,8 @@ async function main(): Promise<void> {
   try {
     // 페이지 접속
     console.log(`🔗 ${TAG_URL} 접속 중...`);
-    await page.goto(TAG_URL, { waitUntil: "networkidle" });
-    await page.waitForTimeout(2000);
+    await page.goto(TAG_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.waitForTimeout(3000);
 
     // 무한 스크롤로 더 많은 콘텐츠 로드
     await loadMorePages(page, options.pages, options.delay);
@@ -416,9 +433,17 @@ async function main(): Promise<void> {
 ✅ 수집 완료!
    - 새로 다운로드: ${downloadCount}개
    - 건너뛴 파일: ${skipCount}개
+   - 다운로드 실패: ${failedDownloads}개
    - 전체 데이터: ${newMemes.length}개
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 `);
+
+    // 실패한 URL이 많으면 로그 파일로 저장
+    if (failedUrls.length > 0 && failedUrls.length <= 50) {
+      const logPath = path.join(options.outputDir, "failed-urls.txt");
+      fs.writeFileSync(logPath, failedUrls.join("\n"), "utf-8");
+      console.log(`📋 실패한 URL 목록: ${logPath}`);
+    }
   } finally {
     await browser.close();
   }
