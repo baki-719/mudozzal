@@ -1,0 +1,59 @@
+{
+  "version": "1.0.0",
+  "lastUpdated": "2024-01-15T09:00:00Z",
+  "totalCount": 5,
+  "regularCast": ["유재석", "박명수", "정준하", "정형돈", "노홍철", "하하", "길"],
+  "popularTags": ["명언", "웃음", "당황", "화남", "슬픔", "무한상사", "레전드"],
+  "memes": [
+    {
+      "id": "sample-001",
+      "title": "사람이 안 변해",
+      "filename": "sample-001.png",
+      "tags": ["명언", "조언", "인생", "유재석명언"],
+      "dialogue": "사람이 그렇게 안 변해",
+      "cast": ["유재석"],
+      "episode": {
+        "number": 287,
+        "special": "무한상사"
+      },
+      "popularity": 95
+    },
+    {
+      "id": "sample-002",
+      "title": "형이 왜 거기서 나와",
+      "filename": "sample-002.png",
+      "tags": ["놀람", "당황", "반전"],
+      "dialogue": "형이 왜 거기서 나와?",
+      "cast": ["정준하", "유재석"],
+      "episode": {
+        "number": 356
+      },
+      "popularity": 98
+    },
+    {
+      "id": "sample-003",
+      "title": "무야호",
+      "filename": "sample-003.png",
+      "tags": ["신남", "흥분", "레전드"],
+      "dialogue": "무~야~호~",
+      "cast": ["정준하"],
+      "popularity": 100
+    },
+    {
+      "id": "sample-004",
+      "title": "할명수 충격",
+      "filename": "sample-004.png",
+      "tags": ["당황", "놀람", "박명수짤"],
+      "cast": ["박명수"],
+      "popularity": 85
+    },
+    {
+      "id": "sample-005",
+      "title": "하하 웃음",
+      "filename": "sample-005.png",
+      "tags": ["웃음", "행복", "하하짤"],
+      "cast": ["하하"],
+      "popularity": 80
+    }
+  ]
+}

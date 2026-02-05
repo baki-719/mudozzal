@@ -1,0 +1,87 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mudozzal",
+  "title": "무한도전 짤 검색",
+  "description": "무한도전 밈/짤을 빠르게 검색하고 클립보드에 복사하세요",
+  "icon": "extension-icon.png",
+  "author": "mudozzal",
+  "categories": ["Media", "Fun"],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search",
+      "title": "밈 검색",
+      "description": "무한도전 밈을 검색합니다",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "localFolderPath",
+      "type": "directory",
+      "required": true,
+      "title": "밈 폴더 경로",
+      "description": "밈 이미지와 metadata.json이 있는 폴더 경로",
+      "default": "~/Pictures/mudozzal"
+    },
+    {
+      "name": "gridItemSize",
+      "type": "dropdown",
+      "required": false,
+      "title": "그리드 크기",
+      "description": "밈 이미지 표시 크기",
+      "default": "medium",
+      "data": [
+        { "title": "작게", "value": "small" },
+        { "title": "보통", "value": "medium" },
+        { "title": "크게", "value": "large" }
+      ]
+    },
+    {
+      "name": "providerType",
+      "type": "dropdown",
+      "required": false,
+      "title": "데이터 소스",
+      "description": "밈 데이터를 가져올 소스",
+      "default": "local",
+      "data": [
+        { "title": "로컬 폴더", "value": "local" },
+        { "title": "API (준비중)", "value": "api" }
+      ]
+    },
+    {
+      "name": "apiEndpoint",
+      "type": "textfield",
+      "required": false,
+      "title": "API 엔드포인트",
+      "description": "API Provider 사용 시 엔드포인트 URL",
+      "placeholder": "https://api.mudozzal.com"
+    },
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": false,
+      "title": "API 키",
+      "description": "API Provider 사용 시 인증 키"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.83.0",
+    "@raycast/utils": "^1.17.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "22.5.5",
+    "@types/react": "18.3.7",
+    "eslint": "^8.57.0",
+    "prettier": "^3.3.3",
+    "typescript": "^5.6.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
