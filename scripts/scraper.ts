@@ -1,5 +1,8 @@
 #!/usr/bin/env npx tsx
 
+// 즉시 출력 (버퍼링 방지)
+process.stdout.write("🚀 스크래퍼 시작...\n");
+
 import { chromium, Browser, Page } from "playwright";
 import * as fs from "fs";
 import * as path from "path";
@@ -12,7 +15,7 @@ import {
   ScraperOptions,
   CAST_KEYWORDS,
   REGULAR_CAST,
-} from "./types.js";
+} from "./types.ts";
 
 const BASE_URL = "https://www.jjalbang.today";
 const TAG_URL = `${BASE_URL}/tag/무한도전`;
