@@ -20,15 +20,17 @@ const TAG_URL = `${BASE_URL}/tag/무한도전`;
 /**
  * CLI 인자 파싱
  */
-function parseArgs(): ScraperOptions {
+function parseArgs(): ScraperOptions & { concurrency: number; upgradeExisting: boolean } {
   const args = process.argv.slice(2);
-  const options: ScraperOptions = {
+  const options: ScraperOptions & { concurrency: number; upgradeExisting: boolean } = {
     outputDir: path.join(process.env.HOME || "~", "Pictures", "mudozzal"),
     pages: 0, // 0 = 전체
     skipExisting: true,
     dryRun: false,
     delay: 1500,
     headless: true,
+    concurrency: 5,
+    upgradeExisting: false,
   };
 
   for (let i = 0; i < args.length; i++) {
@@ -57,6 +59,13 @@ function parseArgs(): ScraperOptions {
       case "--no-headless":
         options.headless = false;
         break;
+      case "--concurrency":
+      case "-c":
+        options.concurrency = parseInt(args[++i], 10);
+        break;
+      case "--upgrade-existing":
+        options.upgradeExisting = true;
+        break;
       case "--help":
       case "-h":
         console.log(`
@@ -73,6 +82,8 @@ function parseArgs(): ScraperOptions {
   --no-skip             이미 있는 파일도 다시 다운로드
   --delay <ms>          요청 간 딜레이 (기본: 1500ms)
   --no-headless         브라우저 창 표시
+  -c, --concurrency <N> 동시 처리 개수 (기본: 5)
+  --upgrade-existing    기존 썸네일을 원본으로 교체
   -h, --help            도움말 표시
 `);
         process.exit(0);
@@ -121,6 +132,17 @@ function sanitizeFilename(name: string, ext: string): string {
   return `${sanitized}.${ext}`;
 }
 
+/**
+ * 배열을 청크로 분할
+ */
+function chunkArray<T>(array: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < array.length; i += size) {
+    chunks.push(array.slice(i, i + size));
+  }
+  return chunks;
+}
+
 /** 다운로드 실패 카운터 */
 let failedDownloads = 0;
 let failedUrls: string[] = [];
@@ -157,6 +179,34 @@ async function downloadImage(
       console.error(`❌ 다운로드 에러: ${url}`, error);
     }
     return false;
+  }
+}
+
+/**
+ * 상세 페이지에서 원본 이미지 URL 추출
+ */
+async function getOriginalImageUrl(page: Page, sourceUrl: string): Promise<string | null> {
+  try {
+    await page.goto(sourceUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
+    await page.waitForTimeout(1000);
+
+    const originalUrl = await page.evaluate(() => {
+      // Schema.org 메타데이터에서 이미지 URL 추출
+      const script = document.querySelector('script[type="application/ld+json"]');
+      if (script) {
+        try {
+          const data = JSON.parse(script.textContent || '');
+          if (data.image) return data.image;
+        } catch {}
+      }
+      // 또는 메인 이미지에서 추출
+      const img = document.querySelector('img[src*="/files/jjalbox/"]') as HTMLImageElement;
+      return img?.src || null;
+    });
+
+    return originalUrl;
+  } catch {
+    return null;
   }
 }
 
@@ -222,6 +272,109 @@ async function scrapePage(page: Page): Promise<ScrapedMeme[]> {
 
     return memes;
   });
+}
+
+/**
+ * 병렬로 이미지 다운로드
+ */
+async function downloadInParallel(
+  browser: Browser,
+  memes: ScrapedMeme[],
+  options: ScraperOptions & { concurrency: number; upgradeExisting: boolean },
+  existingIds: Set<string>,
+  existingMetadata: MemeMetadata[] | null
+): Promise<{ newMemes: MemeMetadata[]; downloadCount: number; skipCount: number }> {
+  const newMemes: MemeMetadata[] = existingMetadata || [];
+  let downloadCount = 0;
+  let skipCount = 0;
+  let processedCount = 0;
+
+  // 청크로 분할하여 병렬 처리
+  const chunks = chunkArray(memes, options.concurrency);
+
+  for (const chunk of chunks) {
+    await Promise.all(
+      chunk.map(async (scraped) => {
+        const memeId = `jjal-${scraped.sourceId}`;
+
+        // 이미 있으면 건너뛰기 (업그레이드 모드가 아닐 때)
+        if (options.skipExisting && !options.upgradeExisting && existingIds.has(memeId)) {
+          skipCount++;
+          processedCount++;
+          return;
+        }
+
+        // 파일 확장자 추출
+        const urlPath = new URL(scraped.imageUrl).pathname;
+        const ext = path.extname(urlPath).slice(1) || "jpg";
+        const filename = sanitizeFilename(`${scraped.sourceId}_${scraped.title}`, ext);
+        const filepath = path.join(options.outputDir, filename);
+
+        // 업그레이드 모드가 아닐 때: 이미 파일이 있으면 건너뛰기
+        if (options.skipExisting && !options.upgradeExisting && fs.existsSync(filepath)) {
+          skipCount++;
+          processedCount++;
+          return;
+        }
+
+        // 새 브라우저 컨텍스트 생성
+        const context = await browser.newContext({
+          userAgent:
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        });
+        const detailPage = await context.newPage();
+
+        try {
+          // 원본 이미지 URL 추출
+          const originalUrl = await getOriginalImageUrl(detailPage, scraped.sourceUrl);
+          const downloadUrl = originalUrl || scraped.imageUrl;
+
+          processedCount++;
+          console.log(
+            `⬇️  [${processedCount}/${memes.length}] ${scraped.title.substring(0, 30)}...`
+          );
+
+          // 다운로드
+          const success = await downloadImage(downloadUrl, filepath, true);
+
+          if (success) {
+            downloadCount++;
+
+            // 메타데이터에 이미 있으면 업데이트만
+            const existingIndex = newMemes.findIndex((m) => m.id === memeId);
+            if (existingIndex >= 0 && options.upgradeExisting) {
+              // 기존 메타데이터 유지, 파일명만 업데이트
+              newMemes[existingIndex].filename = filename;
+            } else if (existingIndex < 0) {
+              // 출연진 추출
+              const cast = extractCastFromTags(scraped.tags);
+
+              // 새 메타데이터 추가
+              const memeMetadata: MemeMetadata = {
+                id: memeId,
+                title: scraped.title,
+                filename,
+                tags: scraped.tags.filter((t) => t !== "무한도전"), // 기본 태그 제외
+                cast,
+                createdAt: new Date().toISOString(),
+                sourceUrl: scraped.sourceUrl,
+              };
+
+              newMemes.push(memeMetadata);
+              existingIds.add(memeId);
+            }
+          }
+
+          // Rate limiting
+          await new Promise((r) => setTimeout(r, options.delay));
+        } finally {
+          await context.close();
+        }
+      })
+    );
+  }
+
+  return { newMemes, downloadCount, skipCount };
 }
 
 /**
@@ -326,7 +479,9 @@ async function main(): Promise<void> {
 📁 저장 경로: ${options.outputDir}
 📄 페이지 수: ${options.pages === 0 ? "전체" : options.pages}
 ⏱️  딜레이: ${options.delay}ms
+🔄 동시 처리: ${options.concurrency}개
 🔍 Dry Run: ${options.dryRun ? "Yes" : "No"}
+⬆️  업그레이드 모드: ${options.upgradeExisting ? "Yes" : "No"}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 `);
 
@@ -375,60 +530,14 @@ async function main(): Promise<void> {
       return;
     }
 
-    // 이미지 다운로드 및 메타데이터 생성
-    const newMemes: MemeMetadata[] = existingMetadata?.memes || [];
-    let downloadCount = 0;
-    let skipCount = 0;
-
-    for (const scraped of scrapedMemes) {
-      const memeId = `jjal-${scraped.sourceId}`;
-
-      // 이미 있으면 건너뛰기
-      if (options.skipExisting && existingIds.has(memeId)) {
-        skipCount++;
-        continue;
-      }
-
-      // 파일 확장자 추출
-      const urlPath = new URL(scraped.imageUrl).pathname;
-      const ext = path.extname(urlPath).slice(1) || "jpg";
-      const filename = sanitizeFilename(`${scraped.sourceId}_${scraped.title}`, ext);
-      const filepath = path.join(options.outputDir, filename);
-
-      // 이미 파일이 있으면 건너뛰기
-      if (options.skipExisting && fs.existsSync(filepath)) {
-        skipCount++;
-        continue;
-      }
-
-      // 다운로드
-      console.log(`⬇️  다운로드: ${scraped.title.substring(0, 30)}...`);
-      const success = await downloadImage(scraped.imageUrl, filepath);
-
-      if (success) {
-        downloadCount++;
-
-        // 출연진 추출
-        const cast = extractCastFromTags(scraped.tags);
-
-        // 메타데이터 추가
-        const memeMetadata: MemeMetadata = {
-          id: memeId,
-          title: scraped.title,
-          filename,
-          tags: scraped.tags.filter((t) => t !== "무한도전"), // 기본 태그 제외
-          cast,
-          createdAt: new Date().toISOString(),
-          sourceUrl: scraped.sourceUrl,
-        };
-
-        newMemes.push(memeMetadata);
-        existingIds.add(memeId);
-      }
-
-      // Rate limiting
-      await new Promise((r) => setTimeout(r, options.delay));
-    }
+    // 이미지 다운로드 및 메타데이터 생성 (병렬 처리)
+    const { newMemes, downloadCount, skipCount } = await downloadInParallel(
+      browser,
+      scrapedMemes,
+      options,
+      existingIds,
+      existingMetadata?.memes || []
+    );
 
     // 메타데이터 저장
     generateMetadata(newMemes, options.outputDir);

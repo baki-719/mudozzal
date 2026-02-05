@@ -10,7 +10,7 @@
   "commands": [
     {
       "name": "search",
-      "title": "밈 검색",
+      "title": "무한도전 짤 검색",
       "subtitle": "무한도전",
       "keywords": ["md", "무도", "mudo", "짤", "무한도전"],
       "description": "무한도전 밈을 검색합니다",
