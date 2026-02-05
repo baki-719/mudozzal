@@ -4,7 +4,7 @@
   "title": "무한도전 짤 검색",
   "description": "무한도전 밈/짤을 빠르게 검색하고 클립보드에 복사하세요",
   "icon": "extension-icon.png",
-  "author": "mudozzal",
+  "author": "baki",
   "categories": ["Media", "Fun"],
   "license": "MIT",
   "commands": [
