@@ -2,13 +2,20 @@ import { useState, useEffect } from "react";
 import { Grid, showToast, Toast } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 
-import { MemeGrid, FilterDropdown } from "./components";
+import { MemeGrid, FilterDropdown, DownloadProgressView } from "./components";
 import { useSearchMemes, useFavorites } from "./hooks";
 import { getGridColumns } from "./preferences";
+import { getProvider } from "./providers";
+import { imageDownloader, DownloadProgress } from "./lib/image-downloader";
 import type { FilterState, ViewMode, MemeImage } from "./types";
 import { DEFAULT_FILTER_STATE } from "./types";
 
 export default function MemeSearch() {
+  // 다운로드 상태
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<DownloadProgress | null>(null);
+  const [downloadChecked, setDownloadChecked] = useState(false);
+
   // 검색어 상태
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -45,6 +52,34 @@ export default function MemeSearch() {
     filters,
     viewMode,
   });
+
+  // 첫 실행 시 다운로드 체크
+  useEffect(() => {
+    (async () => {
+      const completed = await imageDownloader.isDownloadComplete();
+      if (!completed) {
+        setIsDownloading(true);
+        try {
+          // metadata에서 파일명 목록 가져오기
+          const provider = await getProvider();
+          const { results } = await provider.getAll({ limit: 1000 });
+          const filenames = results.map((m) => m.filename);
+
+          // 다운로드 시작
+          await imageDownloader.downloadAllImages(filenames, setDownloadProgress);
+        } catch (err) {
+          console.error("Download failed:", err);
+          showToast({
+            style: Toast.Style.Failure,
+            title: "다운로드 실패",
+            message: String(err),
+          });
+        }
+        setIsDownloading(false);
+      }
+      setDownloadChecked(true);
+    })();
+  }, []);
 
   // 에러 표시
   useEffect(() => {
@@ -124,6 +159,11 @@ export default function MemeSearch() {
       : viewMode === "recent"
         ? "최근 사용에서 검색..."
         : "밈 검색 (태그, 대사, 출연진)...";
+
+  // 다운로드 중이면 진행률 표시
+  if (isDownloading || !downloadChecked) {
+    return <DownloadProgressView progress={downloadProgress} />;
+  }
 
   return (
     <Grid

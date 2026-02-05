@@ -31,6 +31,7 @@ export function MemeActions({
 }: MemeActionsProps) {
   /**
    * 이미지를 클립보드에 복사
+   * 로컬 파일이 있으면 직접 복사, 없으면 원격에서 다운로드 후 복사
    */
   const copyImageToClipboard = async () => {
     try {
@@ -39,11 +40,34 @@ export function MemeActions({
         await Clipboard.copy({ file: meme.localPath });
         onMemeUsed();
         await showHUD("📋 이미지를 클립보드에 복사했습니다");
-      } else {
-        // URL 복사 (API Provider의 경우)
-        await Clipboard.copy(meme.imageUrl);
+      } else if (meme.imageUrl) {
+        // 원격 이미지: 다운로드 → 임시파일 → 클립보드 복사
+        await showToast({
+          style: Toast.Style.Animated,
+          title: "이미지 다운로드 중...",
+        });
+
+        const response = await fetch(meme.imageUrl);
+        if (!response.ok) {
+          throw new Error(`다운로드 실패: ${response.status}`);
+        }
+
+        const buffer = await response.arrayBuffer();
+        const ext = meme.filename.split(".").pop() || "jpg";
+        const tempPath = `/tmp/mudozzal-${Date.now()}.${ext}`;
+
+        await fs.promises.writeFile(tempPath, Buffer.from(buffer));
+        await Clipboard.copy({ file: tempPath });
+
+        // 임시 파일 정리 (5초 후)
+        setTimeout(() => {
+          fs.unlink(tempPath, () => {});
+        }, 5000);
+
         onMemeUsed();
-        await showHUD("📋 이미지 URL을 복사했습니다");
+        await showHUD("📋 이미지를 클립보드에 복사했습니다");
+      } else {
+        throw new Error("이미지 경로를 찾을 수 없습니다");
       }
     } catch (error) {
       await showToast({
@@ -166,13 +190,16 @@ export function MemeActions({
           shortcut={{ modifiers: ["cmd"], key: "s" }}
           onAction={onFavoriteToggle}
         />
-        <Action
-          title="이미지 삭제"
-          icon={Icon.Trash}
-          style={Action.Style.Destructive}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "backspace" }}
-          onAction={handleDelete}
-        />
+        {/* 로컬 파일이 있을 때만 삭제 가능 (원격 이미지는 삭제 불가) */}
+        {meme.localPath && (
+          <Action
+            title="이미지 삭제"
+            icon={Icon.Trash}
+            style={Action.Style.Destructive}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "backspace" }}
+            onAction={handleDelete}
+          />
+        )}
       </ActionPanel.Section>
 
       <ActionPanel.Section title="열기">

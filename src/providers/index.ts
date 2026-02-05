@@ -3,6 +3,7 @@ import { environment } from "@raycast/api";
 import type { IMemeProvider, ProviderType } from "../types";
 import { LocalProvider } from "./local-provider";
 import { ApiProvider } from "./api-provider";
+import { RemoteProvider } from "./remote-provider";
 import { getPreferences } from "../preferences";
 
 /**
@@ -17,9 +18,9 @@ export function createProvider(type?: ProviderType): IMemeProvider {
 
   switch (providerType) {
     case "local":
-      // assets 폴더에서 이미지와 메타데이터 로드
-      return new LocalProvider({
-        localPath: path.join(environment.assetsPath, "memes"),
+      // 원격 이미지 Provider 사용 (Raycast Store 배포를 위해)
+      // metadata.json은 로컬, 이미지는 GitHub Raw URL에서 로드
+      return new RemoteProvider({
         metadataPath: path.join(environment.assetsPath, "metadata.json"),
       });
 
@@ -61,3 +62,4 @@ export function resetProvider(): void {
 // Provider 클래스 내보내기
 export { LocalProvider } from "./local-provider";
 export { ApiProvider } from "./api-provider";
+export { RemoteProvider } from "./remote-provider";
