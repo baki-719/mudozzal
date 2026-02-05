@@ -12,7 +12,7 @@ import {
 } from "@raycast/api";
 import * as fs from "fs";
 import type { MemeImage } from "../types";
-import { getProvider } from "../providers";
+import { getProvider, resetProvider } from "../providers";
 
 interface MemeActionsProps {
   meme: MemeImage;
@@ -105,24 +105,31 @@ export function MemeActions({
       },
     });
 
-    if (confirmed) {
-      try {
-        const provider = await getProvider();
-        const success = await provider.deleteMeme(meme.id);
+    if (!confirmed) return;
 
-        if (success) {
-          await showHUD("🗑️ 이미지가 삭제되었습니다");
-          onMemeDeleted?.();
-        } else {
-          throw new Error("삭제에 실패했습니다");
-        }
-      } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "삭제 실패",
-          message: String(error),
-        });
+    try {
+      const provider = await getProvider();
+      const success = await provider.deleteMeme(meme.id);
+
+      if (!success) {
+        throw new Error("삭제에 실패했습니다");
       }
+
+      // HUD를 먼저 표시 (UI 블로킹 전에)
+      await showHUD("🗑️ 삭제되었습니다");
+
+      // Provider 리셋
+      resetProvider();
+
+      // UI 새로고침 (revalidate 호출)
+      onMemeDeleted?.();
+    } catch (error) {
+      console.error("삭제 실패:", error);
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "삭제 실패",
+        message: String(error),
+      });
     }
   };
 

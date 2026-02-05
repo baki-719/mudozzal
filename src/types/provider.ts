@@ -65,8 +65,10 @@ export interface IMemeProvider {
  * Provider 생성 옵션
  */
 export interface ProviderOptions {
-  /** 로컬 폴더 경로 (LocalProvider용) */
+  /** 로컬 이미지 폴더 경로 (LocalProvider용) */
   localPath?: string;
+  /** 메타데이터 파일 경로 (LocalProvider용) */
+  metadataPath?: string;
   /** API 엔드포인트 (ApiProvider용) */
   apiEndpoint?: string;
   /** API 키 (ApiProvider용) */

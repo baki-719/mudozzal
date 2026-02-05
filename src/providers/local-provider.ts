@@ -1,4 +1,5 @@
 import * as fs from "fs";
+import { promises as fsPromises } from "fs";
 import * as path from "path";
 import type {
   IMemeProvider,
@@ -22,6 +23,7 @@ export class LocalProvider implements IMemeProvider {
   readonly name = "로컬 폴더";
 
   private localPath: string;
+  private metadataFilePath: string;
   private metadata: Map<string, MemeMetadata> = new Map();
   private allMemes: MemeImage[] = [];
   private castMembers: CastMember[] = [];
@@ -33,10 +35,12 @@ export class LocalProvider implements IMemeProvider {
       throw new Error("LocalProvider requires localPath option");
     }
     this.localPath = options.localPath;
+    // metadataPath가 제공되면 사용, 아니면 localPath 내에서 찾기
+    this.metadataFilePath = options.metadataPath || path.join(this.localPath, "metadata.json");
   }
 
   async initialize(): Promise<void> {
-    const metadataPath = path.join(this.localPath, "metadata.json");
+    const metadataPath = this.metadataFilePath;
 
     if (!fs.existsSync(metadataPath)) {
       throw new Error(`metadata.json not found at ${metadataPath}`);
@@ -50,6 +54,9 @@ export class LocalProvider implements IMemeProvider {
     this.tags = metadataFile.popularTags || [];
 
     // 메타데이터를 Map으로 인덱싱
+    // 기존 메타데이터와 allMemes 초기화
+    this.metadata.clear();
+
     this.allMemes = metadataFile.memes
       .map((meta) => {
         const meme = this.transformToMemeImage(meta);
@@ -60,6 +67,7 @@ export class LocalProvider implements IMemeProvider {
       })
       .filter((m): m is MemeImage => m !== null);
 
+    console.log(`📊 Provider initialized: ${this.allMemes.length} memes loaded`);
     this.ready = true;
   }
 
@@ -121,10 +129,11 @@ export class LocalProvider implements IMemeProvider {
     }
 
     try {
-      // 1. 이미지 파일 삭제
+      // 1. 이미지 파일 삭제 (비동기)
       const filePath = path.join(this.localPath, meta.filename);
+
       if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
+        await fsPromises.unlink(filePath);
       }
 
       // 2. 메모리 상태 업데이트
@@ -142,7 +151,7 @@ export class LocalProvider implements IMemeProvider {
   }
 
   private async saveMetadata(): Promise<void> {
-    const metadataPath = path.join(this.localPath, "metadata.json");
+    const metadataPath = this.metadataFilePath;
 
     // 인기 태그 재계산
     const tagCount = new Map<string, number>();
@@ -165,15 +174,14 @@ export class LocalProvider implements IMemeProvider {
       memes: Array.from(this.metadata.values()),
     };
 
-    fs.writeFileSync(metadataPath, JSON.stringify(data, null, 2), "utf-8");
+    await fsPromises.writeFile(metadataPath, JSON.stringify(data, null, 2), "utf-8");
   }
 
   private transformToMemeImage(meta: MemeMetadata): MemeImage | null {
     const imagePath = path.join(this.localPath, meta.filename);
 
-    // 파일 존재 확인
+    // 파일 존재 확인 (조용히 건너뛰기)
     if (!fs.existsSync(imagePath)) {
-      console.warn(`Image not found: ${imagePath}`);
       return null;
     }
 

@@ -1,7 +1,9 @@
+import * as path from "path";
+import { environment } from "@raycast/api";
 import type { IMemeProvider, ProviderType } from "../types";
 import { LocalProvider } from "./local-provider";
 import { ApiProvider } from "./api-provider";
-import { getPreferences, getLocalFolderPath } from "../preferences";
+import { getPreferences } from "../preferences";
 
 /**
  * Provider Factory
@@ -15,8 +17,10 @@ export function createProvider(type?: ProviderType): IMemeProvider {
 
   switch (providerType) {
     case "local":
+      // assets 폴더에서 이미지와 메타데이터 로드
       return new LocalProvider({
-        localPath: getLocalFolderPath(),
+        localPath: path.join(environment.assetsPath, "memes"),
+        metadataPath: path.join(environment.assetsPath, "metadata.json"),
       });
 
     case "api":

@@ -8,8 +8,6 @@
 /* eslint-disable @typescript-eslint/ban-types */
 
 type ExtensionPreferences = {
-  /** 밈 폴더 경로 - 밈 이미지와 metadata.json이 있는 폴더 경로 */
-  "localFolderPath": string,
   /** 그리드 크기 - 밈 이미지 표시 크기 */
   "gridItemSize": "small" | "medium" | "large",
   /** 데이터 소스 - 밈 데이터를 가져올 소스 */

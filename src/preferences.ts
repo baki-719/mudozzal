@@ -5,8 +5,6 @@ import type { ProviderType } from "./types";
  * Raycast 설정 타입
  */
 export interface Preferences {
-  /** 로컬 밈 폴더 경로 */
-  localFolderPath: string;
   /** 그리드 아이템 크기 */
   gridItemSize: "small" | "medium" | "large";
   /** Provider 타입 */
@@ -41,18 +39,3 @@ export function getGridColumns(): number {
   }
 }
 
-/**
- * 로컬 폴더 경로 가져오기 (~ 확장)
- */
-export function getLocalFolderPath(): string {
-  const prefs = getPreferences();
-  let path = prefs.localFolderPath;
-
-  // ~ 를 홈 디렉토리로 확장
-  if (path.startsWith("~")) {
-    const home = process.env.HOME || "";
-    path = path.replace("~", home);
-  }
-
-  return path;
-}

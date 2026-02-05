@@ -19,14 +19,6 @@
   ],
   "preferences": [
     {
-      "name": "localFolderPath",
-      "type": "directory",
-      "required": true,
-      "title": "밈 폴더 경로",
-      "description": "밈 이미지와 metadata.json이 있는 폴더 경로",
-      "default": "~/Pictures/mudozzal"
-    },
-    {
       "name": "gridItemSize",
       "type": "dropdown",
       "required": false,

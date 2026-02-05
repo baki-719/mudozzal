@@ -42,13 +42,17 @@ export function MemeGridItem({
     meme.title,
   ].filter(Boolean);
 
+  // 안전한 이미지 소스 (fallback 이미지 제공)
+  const imageSource = meme.localPath || meme.imageUrl || "";
+
   return (
     <Grid.Item
       id={meme.id}
       title={meme.title}
       subtitle={subtitle}
       content={{
-        source: meme.localPath || meme.imageUrl,
+        source: imageSource,
+        fallback: "📷", // 이미지 로드 실패 시 대체 아이콘
       }}
       keywords={keywords}
       accessory={

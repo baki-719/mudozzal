@@ -70,7 +70,7 @@ export function useSearchMemes({
     },
     [term, filters],
     {
-      keepPreviousData: true,
+      keepPreviousData: false,  // 삭제 시 즉시 캐시 무효화하여 크래시 방지
     }
   );
 
