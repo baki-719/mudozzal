@@ -58,8 +58,8 @@ export class ImageDownloader {
     const total = filenames.length;
     let downloaded = 0;
 
-    // 동시 다운로드 제한 (5개씩)
-    const concurrency = 5;
+    // 동시 다운로드 제한 (10개씩)
+    const concurrency = 10;
     for (let i = 0; i < filenames.length; i += concurrency) {
       const batch = filenames.slice(i, i + concurrency);
 
